@@ -262,3 +262,15 @@ h4 { border-left: 4px solid var(--primary); padding-left: 10px; color: var(--pri
     padding-left: 4px;
 }
 .set-active { color: #27ae60; font-weight: bold; } /* 啟動的行 */
+/* --- 新增：聖遺物主詞條樣式 --- */
+.main-stat-row { 
+    display: flex; 
+    justify-content: space-between; 
+    color: #bfa13a; /* 原神金 */
+    font-weight: 800; 
+    font-size: 1rem; 
+    border-bottom: 1px dashed rgba(0,0,0,0.1); 
+    padding-bottom: 4px; 
+    margin-bottom: 6px; 
+    font-family: 'Segoe UI', sans-serif;
+}
