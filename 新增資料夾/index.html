@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title>原神攻略站 (美化版)</title>
+    
+    <link rel="stylesheet" href="style.css">
+    <script src="data_characters.js"></script>
+    <script src="data_guides.js"></script>
+</head>
+<body>
+
+    <div class="nav">
+        <button class="nav-btn active" onclick="navToPage('team', this)">UID 查詢</button>
+        <button class="nav-btn" onclick="navToPage('lib', this)">全角色圖鑑</button>
+        <button class="nav-btn" onclick="navToPage('guide', this)">攻略資源</button>
+    </div>
+
+    <div id="page-team" class="page active">
+        <div class="search-area">
+            <h2 style="margin-top:0; color: var(--primary);">✨ 角色裝備檢視</h2>
+            <p style="color: #888; font-size: 0.9rem; margin-bottom: 20px;">輸入 UID 即可查詢展櫃中的角色詳情</p>
+            <input type="number" id="uid-input" class="uid-input" placeholder="請輸入 UID (例如: 900xxxxxx)">
+            <button class="go-btn" onclick="fetchUID()">開始查詢</button>
+            <div id="status"></div>
+            <div id="error-box" class="error-msg"></div>
+        </div>
+        <div id="team-grid" class="grid"></div>
+    </div>
+
+    <div id="page-lib" class="page">
+        <div class="filter-box">
+            <input type="text" id="search-lib" onkeyup="renderLib()" placeholder="🔍 搜尋角色名稱..." style="margin-bottom: 20px;">
+            
+            <div class="filter-row" id="f-ele">
+                <div class="f-btn" onclick="toggleF(this, 'e', 'Fire')">
+                    <img src="https://enka.network/ui/UI_Buff_Element_Fire.png" class="game-icon"> 火
+                </div>
+                <div class="f-btn" onclick="toggleF(this, 'e', 'Water')">
+                    <img src="https://enka.network/ui/UI_Buff_Element_Water.png" class="game-icon"> 水
+                </div>
+                <div class="f-btn" onclick="toggleF(this, 'e', 'Wind')">
+                    <img src="https://enka.network/ui/UI_Buff_Element_Wind.png" class="game-icon"> 風
+                </div>
+                <div class="f-btn" onclick="toggleF(this, 'e', 'Elec')">
+                    <img src="https://enka.network/ui/UI_Buff_Element_Electric.png" class="game-icon"> 雷
+                </div>
+                <div class="f-btn" onclick="toggleF(this, 'e', 'Grass')">
+                    <img src="https://enka.network/ui/UI_Buff_Element_Grass.png" class="game-icon"> 草
+                </div>
+                <div class="f-btn" onclick="toggleF(this, 'e', 'Ice')">
+                    <img src="https://enka.network/ui/UI_Buff_Element_Ice.png" class="game-icon"> 冰
+                </div>
+                <div class="f-btn" onclick="toggleF(this, 'e', 'Rock')">
+                    <img src="https://enka.network/ui/UI_Buff_Element_Rock.png" class="game-icon"> 岩
+                </div>
+            </div>
+
+            <div class="filter-row" id="f-wep">
+                <div class="f-btn" onclick="toggleF(this, 'w', 'Sword')">
+                    <img src="https://enka.network/ui/UI_EquipIcon_Sword.png" class="game-icon"> 單手劍
+                </div>
+                <div class="f-btn" onclick="toggleF(this, 'w', 'Claymore')">
+                    <img src="https://enka.network/ui/UI_EquipIcon_Claymore.png" class="game-icon"> 雙手劍
+                </div>
+                <div class="f-btn" onclick="toggleF(this, 'w', 'Pole')">
+                    <img src="https://enka.network/ui/UI_EquipIcon_Pole.png" class="game-icon"> 長槍
+                </div>
+                <div class="f-btn" onclick="toggleF(this, 'w', 'Bow')">
+                    <img src="https://enka.network/ui/UI_EquipIcon_Bow.png" class="game-icon"> 弓
+                </div>
+                <div class="f-btn" onclick="toggleF(this, 'w', 'Book')">
+                    <img src="https://enka.network/ui/UI_EquipIcon_Catalyst.png" class="game-icon"> 法器
+                </div>
+            </div>
+        </div>
+        <div id="lib-grid" class="grid"></div>
+    </div>
+
+    <div id="page-guide" class="page">
+        <div class="filter-box">
+            <h3 style="margin-top:0; color:var(--text);">📚 攻略分類</h3>
+            <div class="filter-row" id="guide-nav"></div>
+            <div class="filter-row" id="guide-sub-nav" style="display:none; margin-top:15px; padding-top:15px; border-top:1px dashed #eee;"></div>
+        </div>
+        <div id="guide-grid" class="guide-grid"></div>
+    </div>
+
+    <div id="modal" class="modal" onclick="if(event.target==this)closeModal()">
+        <div class="modal-box">
+            <span class="close" onclick="closeModal()">×</span>
+            <div class="modal-content">
+                <div class="m-left">
+                    <img id="m-img" src="" alt="icon">
+                    <h2 id="m-name"></h2>
+                    <div id="m-info"></div>
+                    
+                    <div id="m-score-box" style="display:none;">
+                        <div style="font-size:0.85rem; color:#bfa13a; text-transform:uppercase; letter-spacing:1px;">綜合評分 (Weighted)</div>
+                        <div style="font-size:3.5rem; font-weight:800; color:var(--gold); line-height:1; margin: 10px 0;" id="m-score">0</div>
+                        <div style="color:var(--primary); font-weight:bold; font-size: 1.2rem;" id="m-grade"></div>
+                    </div>
+                </div>
+                <div class="m-right">
+                    <div style="margin-bottom:25px;">
+                        <h4>🔗 相關攻略資源</h4>
+                        <div id="m-links"></div>
+                    </div>
+                    <div id="m-equip" style="display:none;">
+                        <h4>⚔️ 配裝詳情</h4>
+                        <div id="m-equip-list"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="calc_score.js"></script> <script src="script.js"></script>
+</body>
+</html>
