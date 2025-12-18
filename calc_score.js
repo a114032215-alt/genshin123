@@ -1,6 +1,6 @@
-// --- calc_score.js (全角色權重評分系統 - 含主詞條版) ---
+// --- calc_score.js (全角色權重評分系統 - 精通修正版) ---
 
-// 1. 定義角色屬性權重 (依照您的 Excel)
+// 1. 定義角色屬性權重 (依照 Excel 設定)
 const CHAR_WEIGHTS = {
     "default": { "暴擊率": 2, "暴擊傷害": 2, "攻擊力": 1 },
     "瑪薇卡": { "暴擊率": 2, "暴擊傷害": 2, "攻擊力": 1, "元素充能": 0.6 },
@@ -85,57 +85,88 @@ const CHAR_WEIGHTS = {
     "菈烏瑪": { "生命值": 0.8, "元素充能": 0.8, "元素精通": 1 }
 };
 
-// 2. 計算單件聖遺物分數 (副詞條 + 主詞條)
-// characterName: 角色名
-// substats: 副詞條陣列 [{name, val, isP}]
-// mainStat: 主詞條物件 {name, val, isP} (可選)
+// 2. 計算單件聖遺物分數 (用於列表顯示)
 function calcArtifactScore(characterName, substats, mainStat) {
     const weights = CHAR_WEIGHTS[characterName] || CHAR_WEIGHTS["default"];
     let score = 0;
     
-    // --- 計算副詞條分數 ---
+    // 副詞條
     substats.forEach(sub => {
         let w = 0;
-        const name = sub.name;
-        const isP = sub.isP;
-
-        // 規則：攻/生/防 必須是百分比才計分
-        if (weights[name]) {
-            if (["攻擊力", "生命值", "防禦力"].includes(name)) {
-                if (isP) w = weights[name];
+        if (weights[sub.name]) {
+            if (["攻擊力", "生命值", "防禦力"].includes(sub.name)) {
+                if (sub.isP) w = weights[sub.name];
             } else {
-                w = weights[name];
+                w = weights[sub.name];
             }
         }
         score += sub.val * w;
     });
 
-    // --- 計算主詞條分數 (新增) ---
+    // 主詞條
     if (mainStat) {
         let mw = 0;
-        const mName = mainStat.name;
-        const mIsP = mainStat.isP;
-
-        // 規則同上：主詞條如果是攻/生/防，也必須是百分比才計分 (避免花/羽毛分數膨脹)
-        if (weights[mName]) {
-            if (["攻擊力", "生命值", "防禦力"].includes(mName)) {
-                if (mIsP) mw = weights[mName];
+        if (weights[mainStat.name]) {
+            if (["攻擊力", "生命值", "防禦力"].includes(mainStat.name)) {
+                if (mainStat.isP) mw = weights[mainStat.name];
             } else {
-                // 雙爆、精通、充能、治療加成等直接計分
-                mw = weights[mName];
+                mw = weights[mainStat.name];
             }
         }
         score += mainStat.val * mw;
+    }
+    return score;
+}
+
+// 3. 計算「角色總面板」分數 (核心：修正精通膨脹)
+function calcCharacterScore(characterName, fp) {
+    const weights = CHAR_WEIGHTS[characterName] || CHAR_WEIGHTS["default"];
+    let score = 0;
+
+    const baseHP = fp[1] || 0;
+    const baseATK = fp[4] || 0;
+    const baseDEF = fp[7] || 0;
+    const maxHP = fp[2000] || 0;
+    const maxATK = fp[2001] || 0;
+    const maxDEF = fp[2002] || 0;
+
+    // --- 三圍 (百分比計分) ---
+    if (weights["生命值"] && baseHP > 0) {
+        let hpBonusPct = (maxHP - baseHP) / baseHP * 100;
+        if (hpBonusPct > 0) score += hpBonusPct * weights["生命值"];
+    }
+    if (weights["攻擊力"] && baseATK > 0) {
+        let atkBonusPct = (maxATK - baseATK) / baseATK * 100;
+        if (atkBonusPct > 0) score += atkBonusPct * weights["攻擊力"];
+    }
+    if (weights["防禦力"] && baseDEF > 0) {
+        let defBonusPct = (maxDEF - baseDEF) / baseDEF * 100;
+        if (defBonusPct > 0) score += defBonusPct * weights["防禦力"];
+    }
+
+    // --- 其他屬性 (數值優化) ---
+    // 暴擊/暴傷/充能/治療: 直接數值 * 100 (因為Enka回傳小數)
+    if (weights["暴擊率"]) score += (fp[20] || 0) * 100 * weights["暴擊率"];
+    if (weights["暴擊傷害"]) score += (fp[22] || 0) * 100 * weights["暴擊傷害"];
+    if (weights["元素充能"]) score += (fp[23] || 0) * 100 * weights["元素充能"];
+    if (weights["治療加成"]) score += (fp[26] || 0) * 100 * weights["治療加成"];
+
+    // ** 重點修正：元素精通 (除以 4) **
+    // 因為 1 精通的價值遠小於 1% 暴擊，但數值卻很大
+    // 將 800 精通視為 200 單位，再乘權重
+    if (weights["元素精通"]) {
+        let em = fp[28] || 0;
+        score += (em / 4) * weights["元素精通"];
     }
 
     return score;
 }
 
-// 3. 取得評級 (100分制)
+// 4. 評級
 function getGrade(totalScore) {
-    if (totalScore >= 90) return "ACE (畢業)";
-    if (totalScore >= 80) return "SS (極品)";
-    if (totalScore >= 70) return "S (優秀)";
+    if (totalScore >= 95) return "ACE (畢業)";
+    if (totalScore >= 85) return "SS (極品)";
+    if (totalScore >= 75) return "S (優秀)";
     if (totalScore >= 60) return "A (良好)";
     if (totalScore >= 45) return "B (可用)";
     return "C (過渡)";

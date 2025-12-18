@@ -3,35 +3,19 @@ let curFilter = { e: null, w: null };
 let curGuideCat = 'weekly';
 let curGuideSub = 'all';
 
-// --- [內建] 聖遺物 ID 對照表 ---
+// --- [內建] 聖遺物 ID 對照表 (v7.3) ---
 const LOCAL_SET_MAP = {
-    "15041": "穹境示現之夜",
-    "15035": "諧律異想斷章",
-    "15034": "迴聲之林夜話",
-    "15025": "深林的記憶",
-    "15014": "悠古的磐岩",     
-    "15026": "飾金之夢",       
-    "15024": "樂園遺落之花",   
-
-    "15038": "黑曜秘典", "15040": "黑曜秘典",
-    "15037": "燼城勇者繪卷", "15039": "燼城勇者繪卷",
-    "15033": "諧律異想斷章", 
-    "15029": "昔時之歌", "15030": "迴聲之林夜話",
-    "15031": "逐影獵人", "15032": "黃金劇團",
-
-    "15028": "飾金之夢", "15027": "深林的記憶",
-    "15023": "沙上樓閣史話", 
-    "15021": "辰砂往生錄", "15022": "來歆餘響",
-
-    "15020": "絕緣之旗印", "15019": "追憶之注連",
-    "15017": "華館夢醒形骸記", "15018": "海染硨磲",
-
+    "15041": "穹境示現之夜", "15035": "諧律異想斷章", "15034": "迴聲之林夜話", "15025": "深林的記憶",
+    "15014": "悠古的磐岩", "15026": "飾金之夢", "15024": "樂園遺落之花",
+    "15038": "黑曜秘典", "15040": "黑曜秘典", "15037": "燼城勇者繪卷", "15039": "燼城勇者繪卷",
+    "15033": "諧律異想斷章", "15029": "昔時之歌", "15030": "迴聲之林夜話",
+    "15031": "逐影獵人", "15032": "黃金劇團", "15028": "飾金之夢", "15027": "深林的記憶",
+    "15023": "沙上樓閣史話", "15021": "辰砂往生錄", "15022": "來歆餘響",
+    "15020": "絕緣之旗印", "15019": "追憶之注連", "15017": "華館夢醒形骸記", "15018": "海染硨磲",
     "15009": "翠綠之影", "15001": "角鬥士的終幕禮", "15008": "熾烈的炎之魔女", "15010": "如雷的盛怒", 
     "15004": "昔日宗室之儀", "15002": "流浪大地的樂團", "15003": "染血的騎士道", "15005": "被憐愛的少女", 
     "15006": "悠古的磐岩", "15007": "逆飛的流星", "15011": "平雷之器", "15012": "渡火者的醒悟", 
-    "15013": "冰風迷途的勇士", 
-    "15015": "千岩牢固", "15016": "蒼白之火",
-    
+    "15013": "冰風迷途的勇士", "15015": "千岩牢固", "15016": "蒼白之火",
     "10001": "教官", "10002": "流放者", "10003": "學士", "10004": "戰狂"
 };
 
@@ -65,7 +49,7 @@ const LOCAL_SET_DESC = {
     "熾烈的炎之魔女": { 2: "火傷加成15%。", 4: "火反應傷提40%，戰技疊加係數。" },
     "冰風迷途的勇士": { 2: "冰傷加成15%。", 4: "攻擊冰附著暴擊提20%，凍結再提20%。" },
     "沈淪之心": { 2: "水傷加成15%。", 4: "戰技後普攻重擊傷提30%。" },
-    "悠古的磐岩": { 2: "獲得15%岩元素傷害加成。", 4: "獲得結晶反應形成的晶片時，隊伍中所有角色獲得35%對應元素傷害加成，持續10秒。" },
+    "悠古的磐岩": { 2: "岩傷加成15%。", 4: "吃結晶片全隊提對應傷35%。" },
     "逆飛的流星": { 2: "護盾強效提35%。", 4: "有盾時普攻重擊傷提40%。" },
     "被憐愛的少女": { 2: "治療效果提15%。", 4: "開招後全隊受治療提20%。" },
     "角鬥士的終幕禮": { 2: "攻擊力提18%。", 4: "近戰角色普攻傷提35%。" },
@@ -205,6 +189,21 @@ function openModal(name, img, data, isReal, guideQuery) {
         document.getElementById('m-info').insertAdjacentElement('afterend', statsDiv);
 
         renderEquip(name, data);
+
+        // --- 總面板評分 (更新) ---
+        if (typeof calcCharacterScore === 'function') {
+            let totalCharScore = calcCharacterScore(name, data.fightPropMap);
+            let finalScore = totalCharScore * 0.11; // 係數微調至 0.11
+            
+            // 封頂顯示 (如果超過100顯示為100+)
+            let showScore = finalScore > 100 ? 100 : finalScore;
+            
+            document.getElementById('m-score').innerText = showScore.toFixed(1);
+            if (typeof getGrade === 'function') {
+                document.getElementById('m-grade').innerText = `評級：${getGrade(finalScore)}`;
+            }
+        }
+
     } else {
         document.getElementById('m-equip').style.display = 'none';
         document.getElementById('m-score-box').style.display = 'none';
@@ -231,12 +230,11 @@ function renderStats(fp) {
     return html;
 }
 
-// --- 渲染裝備 (傳遞主詞條 + 係數0.25) ---
+// --- 渲染裝備 (列表顯示單件分數) ---
 function renderEquip(name, data) {
     const div = document.getElementById('m-equip-list');
     div.innerHTML = '';
     
-    // 1. 統計套裝
     const setCount = {};
     if(data.equipList) {
         data.equipList.forEach(eq => {
@@ -252,7 +250,6 @@ function renderEquip(name, data) {
         });
     }
 
-    // 2. 顯示套裝
     let setHtml = "";
     for(let sName in setCount) {
         let count = setCount[sName];
@@ -279,9 +276,6 @@ function renderEquip(name, data) {
         div.appendChild(setDiv);
     }
 
-    // 3. 渲染列表
-    let totalScore = 0;
-    
     if (data.equipList) {
         data.equipList.forEach(eq => {
             const flat = eq.flat;
@@ -295,19 +289,17 @@ function renderEquip(name, data) {
                 subHtml = `<span class="stat-tag stat-hot">精煉 ${aff} 階</span>`;
             } else {
                 let currentItemSubstats = []; 
-                let currentMainStat = null; // 準備傳送主詞條
+                let currentMainStat = null;
 
                 const weights = (typeof CHAR_WEIGHTS !== 'undefined') ? 
                                 (CHAR_WEIGHTS[name] || CHAR_WEIGHTS["default"]) : {};
 
-                // --- 1. 處理主詞條 ---
                 if (flat.reliquaryMainstat) {
                     const m = flat.reliquaryMainstat;
                     let mName = "主詞條";
                     let mVal = m.statValue;
                     let mIsP = false;
 
-                    // 映射主詞條名稱
                     if (m.mainPropId === "FIGHT_PROP_HP") mName = "生命值";
                     else if (m.mainPropId === "FIGHT_PROP_ATTACK") mName = "攻擊力";
                     else if (m.mainPropId === "FIGHT_PROP_DEFENSE") mName = "防禦力";
@@ -317,7 +309,7 @@ function renderEquip(name, data) {
                         if (m.mainPropId.includes("HP")) mName = "生命值";
                         else if (m.mainPropId.includes("ATTACK")) mName = "攻擊力";
                         else if (m.mainPropId.includes("DEFENSE")) mName = "防禦力";
-                        else if (m.mainPropId.includes("CHARGE")) mName = "元素充能"; // 改為標準名稱
+                        else if (m.mainPropId.includes("CHARGE")) mName = "元素充能";
                         else if (m.mainPropId.includes("CRITICAL_HURT")) mName = "暴擊傷害";
                         else if (m.mainPropId.includes("CRITICAL")) mName = "暴擊率";
                         else if (m.mainPropId.includes("HEAL")) mName = "治療加成";
@@ -331,14 +323,11 @@ function renderEquip(name, data) {
                         else if (m.mainPropId.includes("PHYSICAL")) mName = "物傷加成";
                     }
 
-                    // 建立物件傳給 calc_score
                     currentMainStat = { name: mName, val: mVal, isP: mIsP };
-
                     let mShow = mIsP ? mVal + "%" : Math.round(mVal).toLocaleString();
                     mainStatHtml = `<div class="main-stat-row"><span>${mName}</span><span>${mShow}</span></div>`;
                 }
 
-                // --- 2. 處理副詞條 ---
                 if (flat.reliquarySubstats) {
                     flat.reliquarySubstats.forEach(sub => {
                         let sName = "屬性";
@@ -357,7 +346,6 @@ function renderEquip(name, data) {
 
                         const showVal = isP ? val.toFixed(1) + "%" : Math.round(val);
                         
-                        // 紅字邏輯
                         let w = weights[sName] || 0;
                         let isHot = false;
                         if (w > 0) {
@@ -372,40 +360,17 @@ function renderEquip(name, data) {
                     });
                 }
 
-                // --- 3. 計算分數 (傳入主詞條) ---
                 if (typeof calcArtifactScore === 'function') {
-                    // ** 關鍵：傳入 currentMainStat **
+                    // 單件分數 (縮小顯示 0.12)
                     let itemScore = calcArtifactScore(name, currentItemSubstats, currentMainStat);
-                    totalScore += itemScore;
-                    
-                    // 單件分數顯示 (縮小 0.25)
-                    let displayScore = itemScore * 0.25;
-                    desc = `<span style="color:${displayScore > 12 ? '#e67e22':'#666'}">${displayScore.toFixed(1)}分</span>`;
+                    let displayScore = itemScore * 0.12;
+                    desc = `<span style="color:${displayScore > 18 ? '#e67e22':'#666'}">${displayScore.toFixed(1)}分</span>`;
                 } else {
                     desc = "評分..."; 
                 }
             }
-            
-            div.innerHTML += `
-                <div class="equip-item">
-                    <img src="${icon}" class="equip-icon">
-                    <div style="flex:1;">
-                        <div style="font-weight:bold;font-size:0.95rem;margin-bottom:4px;display:flex;justify-content:space-between;">
-                            <span>${desc}</span>
-                        </div>
-                        ${mainStatHtml}
-                        <div>${subHtml}</div>
-                    </div>
-                </div>`;
+            div.innerHTML += `<div class="equip-item"><img src="${icon}" class="equip-icon"><div style="flex:1;"><div style="font-weight:bold;font-size:0.95rem;margin-bottom:4px;display:flex;justify-content:space-between;"><span>${desc}</span></div>${mainStatHtml}<div>${subHtml}</div></div></div>`;
         });
-    }
-    
-    // 顯示總分 (乘以 0.25 係數，因為主詞條分數高)
-    let finalScore = totalScore * 0.25;
-    document.getElementById('m-score').innerText = finalScore.toFixed(1);
-    
-    if (typeof getGrade === 'function') {
-        document.getElementById('m-grade').innerText = `評級：${getGrade(finalScore)}`;
     }
 }
 function closeModal() { document.getElementById('modal').style.display='none'; }
